@@ -24,6 +24,9 @@ function setupComments(onCount) {
   let photo = null; // the photo whose comments are showing
   let shown = 0;
 
+  // Track which comments this browser has liked
+  let likedComments = JSON.parse(localStorage.getItem("liked_comments") || "[]");
+
   form.name.value = localStorage.getItem("comment_name") || "";
 
   function addToList(c) {
@@ -36,8 +39,54 @@ function setupComments(onCount) {
     name.textContent = c.name;
     date.textContent = new Date(c.posted_at).toLocaleDateString();
     text.textContent = c.comment;
-    item.append(name, date, text);
+    item.append(name, date, text, likeButton(c));
     list.appendChild(item);
+  }
+
+  function likeButton(c) {
+    const key = c.id + " " + c.posted_at;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "comment-like";
+    let count = c.likes || 0;
+
+    function draw() {
+      const liked = likedComments.includes(key);
+      btn.textContent = (liked ? "❤️ " : "♡ ") + count;
+      btn.setAttribute("aria-pressed", liked);
+      btn.setAttribute("aria-label", `Like this comment (${count})`);
+    }
+    function flip() {
+      const liked = likedComments.includes(key);
+      likedComments = liked ? likedComments.filter(k => k !== key) : [...likedComments, key];
+      count = Math.max(count + (liked ? -1 : 1), 0);
+      localStorage.setItem("liked_comments", JSON.stringify(likedComments));
+      draw();
+      return liked ? -1 : 1;
+    }
+
+    btn.onclick = async () => {
+      btn.disabled = true; // one save at a time
+      const change = flip();
+      try {
+        const res = await fetch(COMMENTS_URL + "/like", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: c.id, change })
+        });
+        if (!res.ok) throw new Error("Failed to save comment like");
+        count = (await res.json()).count;
+        c.likes = count;
+        draw();
+      } catch (err) {
+        console.error("Error liking comment:", err);
+        flip(); // it wasn't saved, so put it back
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    draw();
+    return btn;
   }
 
   async function show(newPhoto) {

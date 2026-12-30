@@ -66,12 +66,11 @@
     .hero::before {
       content: "";
       position: absolute;
-      inset: 0;
-      background-image: url("/photos/about-banner.jpg");
+      inset: -6px;
+      background-image: url("/photos/about-background.jpg");
       background-size: cover;
       background-position: center;
-      filter: blur(14px) brightness(45%);
-      transform: scale(1.1);
+      filter: blur(1.3px) brightness(112%);
       z-index: 0;
     }
 
@@ -82,8 +81,8 @@
       inset: 0;
       background: linear-gradient(
         to bottom,
-        rgba(0,0,0,0.2),
-        rgba(0,0,0,0.6)
+        rgba(0,0,0,0),
+        rgba(0,0,0,0.15)
       );
       z-index: 1;
     }
@@ -95,7 +94,7 @@
       max-width: 600px;
       width: 100%;
       padding: 40px 30px;
-      background: rgba(255,255,255,0.08);
+      background: rgba(0,0,0,0.5);
       backdrop-filter: blur(16px);
       border-radius: 20px;
       box-shadow: 0 20px 60px rgba(0,0,0,0.5);
@@ -129,6 +128,41 @@
       color: #fff;
       font-weight: 600;
       text-decoration: underline;
+      overflow-wrap: anywhere;
+    }
+
+    /* Wide screens: card in the middle, people to the right of it */
+    @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+      .hero::before {
+        background-size: 134.4vw auto;
+        background-position: -6.9vw min(0px, max(100vh - 83.9vw + 12px, 50vh - 40.6vw));
+      }
+
+      .card {
+        max-width: min(600px, 39vw);
+      }
+    }
+
+    /* Phones, tablets and tall windows: people at the top, card below them */
+    @media (max-width: 899px), (max-aspect-ratio: 1249/1000) {
+      .hero {
+        --u: min(100vw, max(560px, 50vw));
+        align-items: flex-start;
+        padding-top: calc(var(--u) * 0.9);
+      }
+
+      .hero::before {
+        bottom: auto;
+        height: calc(var(--u) * 1.5);
+        background-size: calc(var(--u) * 3.36) auto;
+        background-position: calc(50vw - var(--u) * 2.26) calc(var(--u) * -0.52);
+      }
+
+      .hero::after {
+        bottom: auto;
+        height: calc(var(--u) * 1.5 + 12px);
+        background: linear-gradient(to bottom, rgba(17,17,17,0) 60%, #111 92%);
+      }
     }
 
     /* Mobile tweaks */

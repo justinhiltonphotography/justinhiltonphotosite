@@ -108,5 +108,13 @@ const PHOTOS = [
 "photos/march 29th-02730.webp",
 "photos/march 29th-02797.webp",
 "photos/missiles-02601.webp",
-"photos/missiles-02603.webp"
+"photos/missiles-02603.webp",
+"photos/josiah and britt-03120.webp",
+"photos/Tree in the rain alt.webp",
+"photos/close droplets 2.webp",
+"photos/droplets on branch_1.webp",
+"photos/bird.webp",
+"photos/branch.webp",
+"photos/plane.webp",
+"photos/sun.webp"
 ];

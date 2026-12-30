@@ -128,6 +128,10 @@ select {
 .like-btn:hover {
   transform: scale(1.1);
 }
+.comment-btn {
+  right: auto;
+  left: 10px;
+}
 .like-btn span.count {
   font-weight: 600;
   color: #333;
@@ -178,6 +182,93 @@ select {
   cursor: pointer;
 }
 
+.lightbox-actions {
+  position: absolute;
+  bottom: 30px;
+  display: flex;
+  gap: 24px;
+}
+.lightbox-actions .lightbox-like { position: static; }
+
+/* COMMENTS */
+.comments-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 340px;
+  background: #fff;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  z-index: 5;
+}
+.comments-panel[hidden] { display: none; }
+.comments-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+}
+.comments-head button {
+  border: 0;
+  background: none;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.comments-list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.comment { margin-bottom: 14px; }
+.comment time { margin-left: 8px; color: #777; font-size: 12px; }
+.comment p {
+  margin: 4px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.comment-form input,
+.comment-form textarea {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px; /* smaller makes iPhones zoom in */
+}
+.comment-form textarea { height: 70px; resize: none; }
+.comment-form button {
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.comment-form button:disabled { opacity: .5; }
+.comment-form .website { position: absolute; left: -9999px; }
+#commentStatus { margin-left: 10px; font-size: 13px; }
+
+/* Make room for the comments beside the photo, or under it on phones */
+@media (min-width: 801px) {
+  .lightbox.with-comments { padding-right: 340px; }
+  .lightbox.with-comments .next,
+  .lightbox.with-comments .close { right: 370px; }
+}
+@media (max-width: 800px) {
+  .comments-panel { top: 45%; width: auto; left: 0; }
+  .lightbox.with-comments { padding-bottom: 55vh; }
+  .lightbox.with-comments .prev,
+  .lightbox.with-comments .next { top: 20%; }
+  .lightbox.with-comments .lightbox-actions { display: none; }
+}
+
 /* FOOTER */
 footer {
   text-align: center;
@@ -216,7 +307,23 @@ footer {
   <span class="prev">&#10094;</span>
   <img id="lightboxImg" />
   <span class="next">&#10095;</span>
-  <div id="lightboxLike" class="lightbox-like">♡ Like</div>
+  <div class="lightbox-actions">
+    <div id="lightboxLike" class="lightbox-like">♡ Like</div>
+    <div id="lightboxComments" class="lightbox-like">💬 Comments</div>
+  </div>
+  <div id="commentsPanel" class="comments-panel" hidden>
+    <div class="comments-head">
+      Comments
+      <button id="commentsClose" type="button" aria-label="Close comments">&times;</button>
+    </div>
+    <div id="commentsList" class="comments-list"></div>
+    <form id="commentForm" class="comment-form">
+      <input name="name" placeholder="Your name" aria-label="Your name" maxlength="40" required />
+      <textarea name="comment" placeholder="Add a comment" aria-label="Comment" maxlength="500" required></textarea>
+      <input class="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <button type="submit">Post</button><span id="commentStatus" role="status"></span>
+    </form>
+  </div>
 </div>
 
 <footer>
@@ -229,6 +336,7 @@ footer {
 <!-- Scripts -->
 <script src="photos.js"></script>
 <script src="likes.js"></script>
+<script src="comments.js"></script>
 
 <script>
 document.addEventListener("DOMContentLoaded", () => {
@@ -238,7 +346,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const lightboxImg = document.getElementById("lightboxImg");
   const lightboxLike = document.getElementById("lightboxLike");
 
+  const lightboxComments = document.getElementById("lightboxComments");
+
   let likes = {};
+  let commentCounts = {};
   window.photos = [];
   let currentIndex = 0;
 
@@ -253,6 +364,26 @@ document.addEventListener("DOMContentLoaded", () => {
     }));
     render();
   });
+
+  loadCommentCounts().then((counts) => {
+    commentCounts = counts;
+    if (photos.length) render();
+  });
+
+  const comments = setupComments((photo) => {
+    commentCounts[photo] = (commentCounts[photo] || 0) + 1;
+    render();
+    updateLightbox();
+  });
+
+  function openComments() {
+    lightbox.classList.add("with-comments");
+    comments.open(photos[currentIndex].src);
+  }
+  function closeComments() {
+    lightbox.classList.remove("with-comments");
+    comments.close();
+  }
 
   function render() {
     gallery.innerHTML = "";
@@ -270,7 +401,15 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.innerHTML = (p.liked ? "❤️" : "♡") + ` <span class="count">${likes[p.src] || 0}</span>`;
       btn.onclick = () => toggleLike(i);
 
-      div.append(img, btn);
+      const commentBtn = document.createElement("span");
+      commentBtn.className = "like-btn comment-btn";
+      commentBtn.innerHTML = `💬 <span class="count">${commentCounts[p.src] || 0}</span>`;
+      commentBtn.onclick = () => {
+        openLightbox(i);
+        openComments();
+      };
+
+      div.append(img, btn, commentBtn);
       gallery.appendChild(div);
     });
   }
@@ -300,7 +439,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     render();
     updateLightbox();
-    saveLikes(likes);
+    saveLike(p.src, p.liked ? 1 : -1);
   }
 
   if (sortSelect) {
@@ -327,9 +466,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const p = photos[currentIndex];
     lightboxImg.src = p.src;
     lightboxLike.textContent = (p.liked ? "❤️ " : "♡ ") + (likes[p.src] || 0) + " likes";
+    lightboxComments.textContent = "💬 " + (commentCounts[p.src] || 0) + " comments";
+    if (comments.isOpen()) comments.open(p.src);
   }
 
-  document.querySelector(".close").onclick = () => lightbox.style.display = "none";
+  lightboxComments.onclick = () => comments.isOpen() ? closeComments() : openComments();
+  document.getElementById("commentsClose").onclick = closeComments;
+  document.querySelector(".close").onclick = () => {
+    closeComments();
+    lightbox.style.display = "none";
+  };
   document.querySelector(".prev").onclick = () => {
     currentIndex = (currentIndex - 1 + photos.length) % photos.length;
     updateLightbox();

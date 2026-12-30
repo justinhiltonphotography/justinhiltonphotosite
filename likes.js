@@ -1,33 +1,33 @@
 // likes.js
-const BIN_ID = "695bc0d343b1c97be91aa4d2";
-const MASTER_KEY = "$2a$10$z1oJCSDdJekg8mehGj8W..RFX8qFM4p4mNF7su8oSPMsNUFakj1ly";
-const BIN_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+// The JSONBin key lives in the likes service (a Cloudflare Worker), never here.
+const LIKES_URL = "https://photosite.justinhiltonphotography.workers.dev";
 
 async function loadLikes() {
   try {
-    const res = await fetch(BIN_URL, {
-      headers: { "X-Master-Key": MASTER_KEY }
-    });
+    const res = await fetch(LIKES_URL);
     if (!res.ok) throw new Error("Failed to fetch likes");
     const data = await res.json();
-    return data.record?.likes || {};
+    return data.likes || {};
   } catch (err) {
     console.error("Error loading likes:", err);
     return {};
   }
 }
 
-async function saveLikes(likes) {
-  try {
-    await fetch(BIN_URL, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Master-Key": MASTER_KEY
-      },
-      body: JSON.stringify({ likes })
-    });
-  } catch (err) {
-    console.error("Error saving likes:", err);
-  }
+// Sends one like (1) or unlike (-1). Saves run one at a time, in order.
+let lastSave = Promise.resolve();
+function saveLike(photo, change) {
+  lastSave = lastSave.then(async () => {
+    try {
+      const res = await fetch(LIKES_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photo, change })
+      });
+      if (!res.ok) throw new Error("Failed to save like");
+    } catch (err) {
+      console.error("Error saving like:", err);
+    }
+  });
+  return lastSave;
 }

@@ -306,6 +306,7 @@ footer {
   <select id="sortSelect">
     <option value="default">Default</option>
     <option value="likes">Most Liked</option>
+    <option value="comments">Most Commented</option>
   </select>
 </div>
 
@@ -367,16 +368,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   loadLikes().then((loadedLikes) => {
     likes = loadedLikes;
-    photos = PHOTOS.map(p => ({
-      src: p,
-      liked: likedPhotos.includes(p)
-    }));
-    render();
+    sortPhotos();
   });
 
   loadCommentCounts().then((counts) => {
     commentCounts = counts;
-    if (photos.length) render();
+    if (photos.length) sortPhotos();
   });
 
   const comments = setupComments((photo) => {
@@ -451,19 +448,18 @@ document.addEventListener("DOMContentLoaded", () => {
     saveLike(p.src, p.liked ? 1 : -1);
   }
 
-  if (sortSelect) {
-    sortSelect.onchange = () => {
-      if (sortSelect.value === "likes") {
-        photos.sort((a,b) => (likes[b.src] || 0) - (likes[a.src] || 0));
-      } else {
-        photos = PHOTOS.map(p => ({
-          src: p,
-          liked: likedPhotos.includes(p)
-        }));
-      }
-      render();
-    };
+  // Starts from the default order each time, so ties keep that order
+  function sortPhotos() {
+    photos = PHOTOS.map(p => ({
+      src: p,
+      liked: likedPhotos.includes(p)
+    }));
+    const counts = { likes: likes, comments: commentCounts }[sortSelect.value];
+    if (counts) photos.sort((a, b) => (counts[b.src] || 0) - (counts[a.src] || 0));
+    render();
   }
+
+  sortSelect.onchange = sortPhotos;
 
   function openLightbox(i) {
     currentIndex = i;

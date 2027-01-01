@@ -13,6 +13,30 @@ async function loadCommentCounts() {
   }
 }
 
+// Justin opens the site with ?owner at the end of the address, once on each device, and
+// enters the passcode. After that, comments from that device get the "Photographer" badge.
+async function signInOwner() {
+  if (!new URLSearchParams(location.search).has("owner")) return;
+  history.replaceState(null, "", location.pathname);
+  const passcode = prompt("Photographer passcode:");
+  if (!passcode) return;
+  try {
+    const res = await fetch(LIKES_URL.replace(/\/+$/, "") + "/owner", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ passcode })
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || "That didn't work. Please try again.");
+    localStorage.setItem("owner_token", data.token);
+    alert("You're set. Comments from this device now show the Photographer badge.");
+  } catch (err) {
+    console.error("Error signing in:", err);
+    alert("That didn't work. Please try again.");
+  }
+}
+signInOwner();
+
 // Runs the comments panel in the lightbox. onCount(photo, count) is called
 // whenever a photo's number of comments is known to have changed.
 function setupComments(onCount) {
@@ -37,6 +61,12 @@ function setupComments(onCount) {
     const text = document.createElement("p");
     // textContent, so nothing a visitor types can run as code on the page
     name.textContent = c.name;
+    if (c.owner) {
+      const badge = document.createElement("span");
+      badge.className = "owner-badge";
+      badge.textContent = "Photographer";
+      name.append(" ", badge);
+    }
     date.textContent = new Date(c.posted_at).toLocaleDateString();
     text.textContent = c.comment;
     item.append(name, date, text, likeButton(c));
@@ -124,7 +154,8 @@ function setupComments(onCount) {
           photo: target,
           name: form.name.value,
           comment: form.comment.value,
-          website: form.website.value
+          website: form.website.value,
+          owner: localStorage.getItem("owner_token") || undefined
         })
       });
       const data = await res.json().catch(() => ({}));

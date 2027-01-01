@@ -59,7 +59,7 @@ nav {
   position: relative;
   width: 100%;
   height: 360px;
-  background: url("photos/banner.jpg") center / cover no-repeat;
+  background: url("photos/small/banner.jpg") center / cover no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -161,6 +161,7 @@ nav {
 }
 .photo img {
   width: 100%;
+  height: auto;
   display: block;
   cursor: pointer;
   transition: transform .5s ease;
@@ -222,6 +223,7 @@ nav {
 .lightbox img {
   max-width: 90%;
   max-height: 80%;
+  object-fit: contain;
 }
 .lightbox .close,
 .lightbox .prev,
@@ -489,6 +491,7 @@ footer {
 
 <!-- Scripts -->
 <script src="photos.js"></script>
+<script src="photo-sizes.js"></script>
 <script src="likes.js"></script>
 <script src="comments.js"></script>
 
@@ -504,6 +507,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const HEART = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8c0 6.2-8.5 11.3-8.5 11.3z"/></svg>`;
   const BUBBLE = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8 8 0 0 1-11.7 7.1L3.5 20.5l1.9-5.1A8 8 0 1 1 20.5 11.5z"/></svg>`;
+
+  // Small copies keep the gallery light. A photo without one uses its full-size file.
+  const sizes = typeof PHOTO_SIZES === "undefined" ? {} : PHOTO_SIZES;
+  const smallCopy = (src) => sizes[src] ? src.replace("photos/", "photos/small/") : src;
+
+  // Setting the size ahead of loading keeps the page from jumping
+  function setSize(img, src) {
+    if (sizes[src]) [img.width, img.height] = sizes[src];
+    else {
+      img.removeAttribute("width");
+      img.removeAttribute("height");
+    }
+  }
 
   let likes = {};
   let commentCounts = {};
@@ -546,7 +562,10 @@ document.addEventListener("DOMContentLoaded", () => {
       div.style.position = "relative";
 
       const img = document.createElement("img");
-      img.src = p.src;
+      img.loading = "lazy"; // must come before src
+      setSize(img, p.src);
+      img.onerror = () => { img.onerror = null; img.src = p.src; };
+      img.src = smallCopy(p.src);
       img.onclick = () => openLightbox(i);
 
       const btn = document.createElement("button");
@@ -619,13 +638,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function openLightbox(i) {
     currentIndex = i;
-    updateLightbox();
     lightbox.style.display = "flex";
+    updateLightbox();
+  }
+
+  // Shows the small copy right away, then the full-size photo once it has loaded
+  let fullPhoto = new Image();
+  let shownPhoto = null;
+  function showPhoto(src) {
+    if (src === shownPhoto) return;
+    stopLoading();
+    shownPhoto = src;
+    setSize(lightboxImg, src);
+    lightboxImg.src = smallCopy(src);
+    if (smallCopy(src) === src) return;
+    fullPhoto.onload = () => { lightboxImg.src = src; };
+    fullPhoto.src = src;
+  }
+  function stopLoading() {
+    fullPhoto.onload = null;
+    fullPhoto.removeAttribute("src");
+    fullPhoto = new Image();
+    shownPhoto = null;
   }
 
   function updateLightbox() {
     const p = photos[currentIndex];
-    lightboxImg.src = p.src;
+    if (lightbox.style.display === "flex") showPhoto(p.src);
     const likeCount = likes[p.src] || 0;
     const commentCount = commentCounts[p.src] || 0;
     lightboxLike.classList.toggle("liked", p.liked);
@@ -639,6 +678,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelector(".close").onclick = () => {
     closeComments();
     lightbox.style.display = "none";
+    stopLoading();
   };
   document.querySelector(".prev").onclick = () => {
     currentIndex = (currentIndex - 1 + photos.length) % photos.length;

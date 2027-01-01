@@ -423,20 +423,8 @@ document.addEventListener("DOMContentLoaded", () => {
   function toggleLike(i) {
     const p = photos[i];
     const galleryBtn = gallery.children[i].querySelector(".like-btn");
-
-    if (p.liked) {
-      // Unlike
-      p.liked = false;
-      likes[p.src] = Math.max((likes[p.src] || 1) - 1, 0);
-      likedPhotos = likedPhotos.filter(src => src !== p.src);
-    } else {
-      // Like
-      p.liked = true;
-      likes[p.src] = (likes[p.src] || 0) + 1;
-      likedPhotos.push(p.src);
-    }
-
-    localStorage.setItem("liked_photos", JSON.stringify(likedPhotos));
+    const change = p.liked ? -1 : 1;
+    changeLike(p.src, change);
 
     // Heart pop animation
     galleryBtn.classList.remove("pop");
@@ -445,7 +433,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     render();
     updateLightbox();
-    saveLike(p.src, p.liked ? 1 : -1);
+    saveLike(p.src, change).then(saved => {
+      if (saved) return;
+      changeLike(p.src, -change); // it wasn't saved, so put it back
+      render();
+      updateLightbox();
+    });
+  }
+
+  function changeLike(src, change) {
+    likes[src] = Math.max((likes[src] || 0) + change, 0);
+    likedPhotos = likedPhotos.filter(s => s !== src);
+    if (change === 1) likedPhotos.push(src);
+    photos.find(p => p.src === src).liked = change === 1;
+    localStorage.setItem("liked_photos", JSON.stringify(likedPhotos));
   }
 
   // Starts from the default order each time, so ties keep that order

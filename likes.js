@@ -15,6 +15,7 @@ async function loadLikes() {
 }
 
 // Sends one like (1) or unlike (-1). Saves run one at a time, in order.
+// Gives back true if it was saved, or false if it wasn't.
 let lastSave = Promise.resolve();
 function saveLike(photo, change) {
   lastSave = lastSave.then(async () => {
@@ -25,8 +26,10 @@ function saveLike(photo, change) {
         body: JSON.stringify({ photo, change })
       });
       if (!res.ok) throw new Error("Failed to save like");
+      return true;
     } catch (err) {
       console.error("Error saving like:", err);
+      return false;
     }
   });
   return lastSave;

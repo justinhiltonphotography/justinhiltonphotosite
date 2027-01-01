@@ -56,10 +56,17 @@ function setupComments(onCount) {
   function addToList(c) {
     const item = document.createElement("div");
     item.className = "comment";
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.style.background = c.owner ? "#111" : avatarColor(c.name);
+    const body = document.createElement("div");
+    body.className = "comment-body";
     const name = document.createElement("strong");
     const date = document.createElement("time");
     const text = document.createElement("p");
     // textContent, so nothing a visitor types can run as code on the page
+    avatar.textContent = [...c.name][0].toUpperCase();
     name.textContent = c.name;
     if (c.owner) {
       const badge = document.createElement("span");
@@ -67,10 +74,37 @@ function setupComments(onCount) {
       badge.textContent = "Photographer";
       name.append(" ", badge);
     }
-    date.textContent = new Date(c.posted_at).toLocaleDateString();
+    date.textContent = timeAgo(c.posted_at);
+    date.title = new Date(c.posted_at).toLocaleString();
     text.textContent = c.comment;
-    item.append(name, date, text, likeButton(c));
+    body.append(name, date, text);
+    item.append(avatar, body, likeButton(c));
     list.appendChild(item);
+  }
+
+  // The same name always gets the same color
+  function avatarColor(name) {
+    const colors = ["#8a5a44", "#4f6d5a", "#3f6076", "#7a5577", "#a0562f", "#5b5f8a", "#7d6a2c", "#8c4a55"];
+    let sum = 0;
+    for (const letter of name.toLowerCase()) sum += letter.codePointAt(0);
+    return colors[sum % colors.length];
+  }
+
+  function timeAgo(when) {
+    const minutes = Math.floor((Date.now() - new Date(when)) / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return minutes + "m ago";
+    if (minutes < 24 * 60) return Math.floor(minutes / 60) + "h ago";
+    if (minutes < 7 * 24 * 60) return Math.floor(minutes / (24 * 60)) + "d ago";
+    return new Date(when).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  // Shows a short message in place of the list
+  function showNote(message) {
+    const note = document.createElement("p");
+    note.className = "comments-note";
+    note.textContent = message;
+    list.replaceChildren(note);
   }
 
   function likeButton(c) {
@@ -82,7 +116,8 @@ function setupComments(onCount) {
 
     function draw() {
       const liked = likedComments.includes(key);
-      btn.textContent = (liked ? "❤️ " : "♡ ") + count;
+      btn.classList.toggle("liked", liked);
+      btn.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8c0 6.2-8.5 11.3-8.5 11.3z"/></svg><span>${Number(count)}</span>`;
       btn.setAttribute("aria-pressed", liked);
       btn.setAttribute("aria-label", `Like this comment (${count})`);
     }
@@ -124,19 +159,20 @@ function setupComments(onCount) {
     photo = newPhoto;
     shown = 0;
     status.textContent = "";
-    list.textContent = "Loading comments…";
+    showNote("Loading comments…");
     try {
       const res = await fetch(COMMENTS_URL + "?photo=" + encodeURIComponent(newPhoto));
       if (!res.ok) throw new Error("Failed to fetch comments");
       const { comments } = await res.json();
       if (photo !== newPhoto) return; // moved on to another photo meanwhile
-      list.textContent = comments.length ? "" : "No comments yet. Be the first!";
+      if (comments.length) list.textContent = "";
+      else showNote("No comments yet. Be the first!");
       comments.forEach(addToList);
       shown = comments.length;
     } catch (err) {
       console.error("Error loading comments:", err);
       if (photo !== newPhoto) return;
-      list.textContent = "Comments couldn't be loaded.";
+      showNote("Comments couldn't be loaded.");
       photo = null; // try again next time
     }
   }
